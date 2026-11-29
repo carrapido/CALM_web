@@ -45,8 +45,6 @@ La administradora es una persona mayor con poca experiencia en tecnología: text
 
 ## Estructura
 
-Misma organización por tipo de archivo que appVeterinaria:
-
 ```text
 .
 ├── src/                  # Panel (React + Vite)
