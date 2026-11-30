@@ -13,10 +13,11 @@ export type DayNavigation = {
   onBackToToday: () => void
 }
 
+// Each resolves once saved and rejects with the reason it could not be done.
 export type DayActions = {
-  onCancelAppointment: (ticket: string) => void
-  onBlockDay: () => void
-  onUnblockDay: () => void
+  onCancelAppointment: (ticket: string) => Promise<void>
+  onBlockDay: () => Promise<void>
+  onUnblockDay: () => Promise<void>
 }
 
 type DayViewProps = {

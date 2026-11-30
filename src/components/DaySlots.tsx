@@ -1,5 +1,7 @@
 import { useId } from 'react'
+import { ActionError } from './ActionError'
 import { Button } from './Button'
+import { useActionFailure } from '../hooks/useActionFailure'
 import { Icon } from './Icon'
 import type { CalendarDate } from '../utils/calendar-date'
 import type { Appointment } from '../types/appointment'
@@ -69,10 +71,11 @@ type DayNoticeProps = {
   date: CalendarDate
   status: DayAgenda['status']
   canUnblock: boolean
-  onUnblock: () => void
+  onUnblock: () => Promise<void>
 }
 
 function DayNotice({ date, status, canUnblock, onUnblock }: DayNoticeProps) {
+  const { failure, attempt } = useActionFailure()
   if (status === 'open') return null
   if (status === 'closed') {
     return (
@@ -92,9 +95,10 @@ function DayNotice({ date, status, canUnblock, onUnblock }: DayNoticeProps) {
       {canUnblock && (
         <>
           <p className="text-on-surface-variant">{`Tus clientes no pueden agendar el ${formatLongDate(date)}.`}</p>
-          <Button icon="lock_open" onClick={onUnblock}>
+          <Button icon="lock_open" onClick={() => attempt(onUnblock)}>
             Desbloquear día
           </Button>
+          <ActionError failure={failure} />
         </>
       )}
     </div>

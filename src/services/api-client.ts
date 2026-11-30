@@ -2,6 +2,7 @@ type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE'
 type Fetch = typeof fetch
 
 const UNAVAILABLE_MESSAGE = 'No pudimos completar la operación. Inténtalo de nuevo.'
+const CONNECTION_FAILED = 'No pudimos conectar con el servidor. Revisa que la API esté encendida.'
 
 // The backend answers every failure with `{ error, code }` (backend/src/middlewares/error.middleware.ts).
 export class ApiError extends Error {
@@ -74,4 +75,10 @@ function isErrorBody(body: unknown): body is { error: string; code: string } {
     'code' in body &&
     typeof body.code === 'string'
   )
+}
+
+// What to tell the admin about a failed call. The API explains its refusals; anything else
+// is fetch's TypeError for a server it cannot reach.
+export function failureMessage(error: unknown): string {
+  return error instanceof ApiError ? error.message : CONNECTION_FAILED
 }

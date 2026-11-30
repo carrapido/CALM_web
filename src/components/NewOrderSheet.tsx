@@ -1,7 +1,9 @@
 import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import type { Appointment } from '../types/appointment'
 import type { CalendarDate } from '../utils/calendar-date'
+import { ActionError } from './ActionError'
 import { Button } from './Button'
+import { useActionFailure } from '../hooks/useActionFailure'
 import { FIELD_CONTROL_CLASSES } from '../utils/field-classes'
 import { FormField } from './FormField'
 import type { OrderDetails } from '../services/register-order'
@@ -12,8 +14,9 @@ type NewOrderSheetProps = {
   // Today's and recent appointments that have no order yet.
   appointments: Appointment[]
   today: CalendarDate
-  // The appointment is undefined for a client who came without one.
-  onRegister: (details: OrderDetails, appointment: Appointment | undefined) => void
+  // The appointment is undefined for a client who came without one. Rejects with the
+  // reason it was not registered; the sheet stays with her data.
+  onRegister: (details: OrderDetails, appointment: Appointment | undefined) => Promise<void>
   onCancel: () => void
 }
 
@@ -32,22 +35,26 @@ export function NewOrderSheet({ appointments, today, onRegister, onCancel }: New
   const [appointment, setAppointment] = useState(appointments.at(0))
   const [draft, setDraft] = useState(() => draftFrom(appointments.at(0)))
   const [fieldsToFix, setFieldsToFix] = useState<NewOrderField[]>([])
+  const { failure, attempt, clearFailure } = useActionFailure()
 
   // Another origin brings its own client, so the fields start over from it.
   const chooseOrigin = (chosen: Appointment | undefined) => {
+    clearFailure()
     setAppointment(chosen)
     setDraft(draftFrom(chosen))
     setFieldsToFix([])
   }
 
-  const change = (field: NewOrderField) => (value: string) =>
+  const change = (field: NewOrderField) => (value: string) => {
+    clearFailure()
     setDraft((current) => ({ ...current, [field]: value }))
+  }
 
   const register = (event: FormEvent) => {
     event.preventDefault()
     const invalid = invalidFields(draft, today)
     setFieldsToFix(invalid)
-    if (invalid.length === 0) onRegister(toOrderDetails(draft), appointment)
+    if (invalid.length === 0) attempt(() => onRegister(toOrderDetails(draft), appointment))
   }
 
   const errorOf = (field: NewOrderField) =>
@@ -71,6 +78,7 @@ export function NewOrderSheet({ appointments, today, onRegister, onCancel }: New
       <OrderOrigin appointments={appointments} today={today} chosen={appointment} onChoose={chooseOrigin} />
       <OrderFields draft={draft} today={today} errorOf={errorOf} change={change} />
       <div className="flex flex-col gap-space-sm">
+        <ActionError failure={failure} />
         <Button type="submit" variant="primary">
           Registrar pedido
         </Button>

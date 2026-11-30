@@ -1,14 +1,17 @@
 import { useState } from 'react'
+import { ActionError } from './ActionError'
 import { Button } from './Button'
 import { ConfirmPanel } from './ConfirmPanel'
+import { useActionFailure } from '../hooks/useActionFailure'
 import { formatPesos } from '../utils/format'
 import type { Service, ServicePrice } from '../types/service'
 import { formatEstimatedDays } from '../utils/format-days'
 
 export type ServiceActions = {
   onEdit: (service: Service) => void
-  onChangeActive: (service: Service, isActive: boolean) => void
-  onDelete: (service: Service) => void
+  // Both resolve once saved and reject with the reason it could not be done.
+  onChangeActive: (service: Service, isActive: boolean) => Promise<void>
+  onDelete: (service: Service) => Promise<void>
 }
 
 type ServiceCardProps = {
@@ -43,16 +46,25 @@ function priceText(price: ServicePrice): string {
 
 function ActiveServiceControls({ service, actions }: ServiceCardProps) {
   const [isConfirmingDeactivate, setIsConfirmingDeactivate] = useState(false)
+  const { failure, attempt, clearFailure } = useActionFailure()
+
+  const keepActive = () => {
+    clearFailure()
+    setIsConfirmingDeactivate(false)
+  }
 
   if (isConfirmingDeactivate) {
     return (
-      <ConfirmPanel
-        question={`¿Desactivar ${service.name}? Los clientes ya no lo verán en la app.`}
-        confirmLabel="Sí, desactivar"
-        keepLabel="No, dejarlo activo"
-        onConfirm={() => actions.onChangeActive(service, false)}
-        onKeep={() => setIsConfirmingDeactivate(false)}
-      />
+      <>
+        <ConfirmPanel
+          question={`¿Desactivar ${service.name}? Los clientes ya no lo verán en la app.`}
+          confirmLabel="Sí, desactivar"
+          keepLabel="No, dejarlo activo"
+          onConfirm={() => attempt(() => actions.onChangeActive(service, false))}
+          onKeep={keepActive}
+        />
+        <ActionError failure={failure} />
+      </>
     )
   }
 
@@ -71,27 +83,34 @@ function ActiveServiceControls({ service, actions }: ServiceCardProps) {
 // Deleting is only offered here, after deactivating: two deliberate steps.
 function InactiveServiceControls({ service, actions }: ServiceCardProps) {
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false)
+  const { failure, attempt, clearFailure } = useActionFailure()
 
-  if (isConfirmingDelete) {
-    return (
-      <ConfirmPanel
-        question={`¿Eliminar ${service.name} para siempre? Esto no se puede deshacer.`}
-        confirmLabel="Sí, eliminar"
-        keepLabel="No, conservarlo"
-        onConfirm={() => actions.onDelete(service)}
-        onKeep={() => setIsConfirmingDelete(false)}
-      />
-    )
+  const showConfirmDelete = (isConfirming: boolean) => {
+    clearFailure()
+    setIsConfirmingDelete(isConfirming)
   }
 
   return (
-    <div className="grid gap-space-sm sm:grid-cols-2">
-      <Button icon="visibility" onClick={() => actions.onChangeActive(service, true)}>
-        Activar de nuevo
-      </Button>
-      <Button icon="delete" onClick={() => setIsConfirmingDelete(true)}>
-        Eliminar
-      </Button>
-    </div>
+    <>
+      {isConfirmingDelete ? (
+        <ConfirmPanel
+          question={`¿Eliminar ${service.name} para siempre? Esto no se puede deshacer.`}
+          confirmLabel="Sí, eliminar"
+          keepLabel="No, conservarlo"
+          onConfirm={() => attempt(() => actions.onDelete(service))}
+          onKeep={() => showConfirmDelete(false)}
+        />
+      ) : (
+        <div className="grid gap-space-sm sm:grid-cols-2">
+          <Button icon="visibility" onClick={() => attempt(() => actions.onChangeActive(service, true))}>
+            Activar de nuevo
+          </Button>
+          <Button icon="delete" onClick={() => showConfirmDelete(true)}>
+            Eliminar
+          </Button>
+        </div>
+      )}
+      <ActionError failure={failure} />
+    </>
   )
 }

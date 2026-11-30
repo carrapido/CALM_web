@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import { ActionError } from './ActionError'
 import { Button } from './Button'
+import { useActionFailure } from '../hooks/useActionFailure'
 import { ConfirmPanel } from './ConfirmPanel'
 import type { CalendarDate } from '../utils/calendar-date'
 import { formatCount, formatLongDate } from '../utils/format'
@@ -7,27 +9,37 @@ import { formatCount, formatLongDate } from '../utils/format'
 type BlockDayControlProps = {
   date: CalendarDate
   appointmentCount: number
-  onBlock: () => void
+  // Rejects with the reason the day stays open.
+  onBlock: () => Promise<void>
 }
 
 type BlockStep = 'idle' | 'confirming' | 'refused'
 
 export function BlockDayControl({ date, appointmentCount, onBlock }: BlockDayControlProps) {
   const [step, setStep] = useState<BlockStep>('idle')
+  const { failure, attempt, clearFailure } = useActionFailure()
 
   // A day with appointments stays open, so no client is left without notice (P3).
   const askToBlock = () => setStep(appointmentCount > 0 ? 'refused' : 'confirming')
 
+  const keepOpen = () => {
+    clearFailure()
+    setStep('idle')
+  }
+
   if (step === 'confirming') {
     return (
-      <ConfirmPanel
-        question={`¿Bloquear el ${formatLongDate(date)}?`}
-        detail="Tus clientes no podrán agendar ese día. Puedes desbloquearlo cuando quieras."
-        confirmLabel="Sí, bloquear el día"
-        keepLabel="No, dejarlo abierto"
-        onConfirm={onBlock}
-        onKeep={() => setStep('idle')}
-      />
+      <>
+        <ConfirmPanel
+          question={`¿Bloquear el ${formatLongDate(date)}?`}
+          detail="Tus clientes no podrán agendar ese día. Puedes desbloquearlo cuando quieras."
+          confirmLabel="Sí, bloquear el día"
+          keepLabel="No, dejarlo abierto"
+          onConfirm={() => attempt(onBlock)}
+          onKeep={keepOpen}
+        />
+        <ActionError failure={failure} />
+      </>
     )
   }
 
