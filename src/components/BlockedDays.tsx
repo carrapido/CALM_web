@@ -1,13 +1,18 @@
 import { useId, type ReactNode } from 'react'
 import type { CalendarDate } from '../utils/calendar-date'
 import { capitalize, formatLongDate } from '../utils/format'
+import { ActionError } from './ActionError'
+import { useActionFailure } from '../hooks/useActionFailure'
+
+// Resolves once the day is open again; rejects with the reason it could not be done.
+type Unblock = (date: CalendarDate) => Promise<void>
 
 type BlockedDaysProps = {
   // undefined while loading.
   dates: CalendarDate[] | undefined
   // A <LoadError> when the dates failed to load, shown instead of them.
   loadError: ReactNode
-  onUnblock: (date: CalendarDate) => void
+  onUnblock: Unblock
 }
 
 // Blocking lives in the agenda, on the day itself: a button here would leave Mi horario
@@ -38,26 +43,30 @@ type BlockedDayListProps = {
   dates: CalendarDate[] | undefined
   loadError: ReactNode
   labelledBy: string
-  onUnblock: (date: CalendarDate) => void
+  onUnblock: Unblock
 }
 
 function BlockedDayList({ dates, loadError, labelledBy, onUnblock }: BlockedDayListProps) {
+  const { failure, attempt } = useActionFailure()
   if (loadError) return loadError
   if (dates === undefined) return <p className="text-on-surface-variant">Cargando los días…</p>
   if (dates.length === 0) return <p className="text-title-md text-on-surface">No tienes días bloqueados.</p>
 
   return (
-    <ul
-      aria-labelledby={labelledBy}
-      className="flex flex-col divide-y divide-separator overflow-hidden rounded-lg bg-background"
-    >
-      {dates.map((date) => (
-        <li key={date} className="flex min-h-15 items-center justify-between gap-3 py-2 pr-2 pl-4">
-          <span className="text-title-md text-on-surface">{capitalize(formatLongDate(date))}</span>
-          <UnblockButton date={date} onUnblock={onUnblock} />
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul
+        aria-labelledby={labelledBy}
+        className="flex flex-col divide-y divide-separator overflow-hidden rounded-lg bg-background"
+      >
+        {dates.map((date) => (
+          <li key={date} className="flex min-h-15 items-center justify-between gap-3 py-2 pr-2 pl-4">
+            <span className="text-title-md text-on-surface">{capitalize(formatLongDate(date))}</span>
+            <UnblockButton date={date} onUnblock={(day) => attempt(() => onUnblock(day))} />
+          </li>
+        ))}
+      </ul>
+      <ActionError failure={failure} />
+    </>
   )
 }
 

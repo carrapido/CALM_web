@@ -15,6 +15,17 @@
       href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block"
     />
     <title>Costurando a la medida</title>
+    <script>
+      // Shows the saved theme, else the system's, before the first paint, so a dark
+      // visit never flashes light. Same rule and key as src/utils/theme.ts.
+      // The block keeps these names out of the page's globals.
+      {
+        const savedTheme = localStorage.getItem('calm-theme')
+        const isThemeSaved = savedTheme === 'light' || savedTheme === 'dark'
+        const systemTheme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+        document.documentElement.dataset.theme = isThemeSaved ? savedTheme : systemTheme
+      }
+    </script>
   </head>
   <body class="bg-background text-body-lg text-on-surface antialiased">
     <div id="root"></div>

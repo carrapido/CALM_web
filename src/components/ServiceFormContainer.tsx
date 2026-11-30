@@ -27,7 +27,7 @@ export function ServiceFormContainer({ repository, service, onDone }: ServiceFor
     const saved = service
       ? repository.updateService({ ...service, ...details })
       : repository.addService(details)
-    saved.then(onDone)
+    return saved.then(onDone)
   }
 
   if (error !== undefined) return <LoadError error={error} onRetry={reload} className="mt-space-lg" />

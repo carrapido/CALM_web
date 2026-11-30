@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import { ActionError } from './ActionError'
 import { Button } from './Button'
+import { useActionFailure } from '../hooks/useActionFailure'
 import { BUTTON_BASE_CLASSES, VARIANT_CLASSES } from '../utils/button-classes'
 import { Icon } from './Icon'
 import { ConfirmPanel } from './ConfirmPanel'
@@ -14,7 +16,8 @@ type AppointmentDetailProps = {
   appointment: Appointment | undefined
   // False once the appointment started: there is nothing left to remind or cancel.
   canChange: boolean
-  onCancel: (ticket: string) => void
+  // Resolves once the appointment is cancelled; rejects with the reason it could not be.
+  onCancel: (ticket: string) => Promise<void>
   onClose: () => void
 }
 
@@ -44,7 +47,7 @@ export function AppointmentDetail({ appointment, canChange, onCancel, onClose }:
 type ChosenAppointmentProps = {
   appointment: Appointment
   canChange: boolean
-  onCancel: (ticket: string) => void
+  onCancel: (ticket: string) => Promise<void>
   onClose: () => void
 }
 
@@ -121,21 +124,30 @@ function ReminderLink({ appointment }: { appointment: Appointment }) {
 
 type CancelAppointmentProps = {
   appointment: Appointment
-  onCancel: (ticket: string) => void
+  onCancel: (ticket: string) => Promise<void>
 }
 
 function CancelAppointment({ appointment, onCancel }: CancelAppointmentProps) {
   const [isConfirming, setIsConfirming] = useState(false)
+  const { failure, attempt, clearFailure } = useActionFailure()
+
+  const keepAppointment = () => {
+    clearFailure()
+    setIsConfirming(false)
+  }
 
   if (isConfirming) {
     return (
-      <ConfirmPanel
-        question={`¿Cancelar la cita de ${appointment.clientName} a las ${appointment.time}?`}
-        confirmLabel="Sí, cancelar la cita"
-        keepLabel="No, dejarla"
-        onConfirm={() => onCancel(appointment.ticket)}
-        onKeep={() => setIsConfirming(false)}
-      />
+      <>
+        <ConfirmPanel
+          question={`¿Cancelar la cita de ${appointment.clientName} a las ${appointment.time}?`}
+          confirmLabel="Sí, cancelar la cita"
+          keepLabel="No, dejarla"
+          onConfirm={() => attempt(() => onCancel(appointment.ticket))}
+          onKeep={keepAppointment}
+        />
+        <ActionError failure={failure} />
+      </>
     )
   }
 

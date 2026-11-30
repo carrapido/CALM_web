@@ -1,5 +1,7 @@
 import { useId, useState, type FormEvent } from 'react'
+import { ActionError } from './ActionError'
 import { Button } from './Button'
+import { useActionFailure } from '../hooks/useActionFailure'
 import { FIELD_CONTROL_CLASSES } from '../utils/field-classes'
 import { FormField } from './FormField'
 import type { ServiceDetails, ServicePrice } from '../types/service'
@@ -10,7 +12,8 @@ type ServiceFormProps = {
   title: string
   initialDraft: ServiceDraft
   problemsOf: (draft: ServiceDraft) => ServiceProblem[]
-  onSave: (details: ServiceDetails) => void
+  // Rejects with the reason it was not saved; the form stays with her draft.
+  onSave: (details: ServiceDetails) => Promise<void>
   onCancel: () => void
 }
 
@@ -25,17 +28,20 @@ const DAY_OPTIONS = Array.from({ length: MAX_ESTIMATED_DAYS + 1 }, (_, days) => 
 export function ServiceForm({ title, initialDraft, problemsOf, onSave, onCancel }: ServiceFormProps) {
   const [draft, setDraft] = useState(initialDraft)
   const [problems, setProblems] = useState<ServiceProblem[]>([])
+  const { failure, attempt, clearFailure } = useActionFailure()
 
   const change =
     <Field extends keyof ServiceDraft>(field: Field) =>
-    (value: ServiceDraft[Field]) =>
+    (value: ServiceDraft[Field]) => {
+      clearFailure()
       setDraft((current) => ({ ...current, [field]: value }))
+    }
 
   const save = (event: FormEvent) => {
     event.preventDefault()
     const found = problemsOf(draft)
     setProblems(found)
-    if (found.length === 0) onSave(toServiceDetails(draft))
+    if (found.length === 0) attempt(() => onSave(toServiceDetails(draft)))
   }
 
   const messageFor = (...candidates: ServiceProblem[]) => {
@@ -70,6 +76,7 @@ export function ServiceForm({ title, initialDraft, problemsOf, onSave, onCancel 
           </select>
         )}
       </FormField>
+      <ActionError failure={failure} />
       <div className="grid gap-space-sm sm:grid-cols-2">
         <Button type="submit" variant="primary" icon="check">
           Guardar servicio

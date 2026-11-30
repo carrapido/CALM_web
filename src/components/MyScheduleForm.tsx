@@ -1,12 +1,15 @@
 import { useId, useState, type FormEvent } from 'react'
+import { ActionError } from './ActionError'
 import { Button } from './Button'
+import { useActionFailure } from '../hooks/useActionFailure'
 import { WEEKDAYS_FROM_MONDAY, type Weekday } from '../utils/calendar-date'
 import { SCHEDULE_TIMES, closesAfterOpening, type WeeklySchedule } from '../utils/schedule'
 import { WEEKDAY_LABELS } from '../utils/format-agenda'
 
 type MyScheduleFormProps = {
   schedule: WeeklySchedule
-  onSave: (schedule: WeeklySchedule) => void
+  // Rejects with the reason it was not saved; the form stays with her draft.
+  onSave: (schedule: WeeklySchedule) => Promise<void>
   onCancel: () => void
 }
 
@@ -21,10 +24,13 @@ const HOURS_FOR_A_NEW_DAY = { opensAt: '10:00', closesAt: '18:00' }
 export function MyScheduleForm({ schedule, onSave, onCancel }: MyScheduleFormProps) {
   const [draft, setDraft] = useState(() => toDraft(schedule))
   const [hasTriedToSave, setHasTriedToSave] = useState(false)
+  const { failure, attempt, clearFailure } = useActionFailure()
   const daysToFix = daysClosingBeforeOpening(draft)
 
-  const changeDay = (weekday: Weekday, hours: HoursDraft) =>
+  const changeDay = (weekday: Weekday, hours: HoursDraft) => {
+    clearFailure()
     setDraft((current) => ({ ...current, [weekday]: hours }))
+  }
 
   const save = (event: FormEvent) => {
     event.preventDefault()
@@ -32,7 +38,7 @@ export function MyScheduleForm({ schedule, onSave, onCancel }: MyScheduleFormPro
       setHasTriedToSave(true)
       return
     }
-    onSave(toSchedule(draft))
+    attempt(() => onSave(toSchedule(draft)))
   }
 
   return (
@@ -65,6 +71,7 @@ export function MyScheduleForm({ schedule, onSave, onCancel }: MyScheduleFormPro
           {`No se guardó. Revisa ${daysToReview(daysToFix)}.`}
         </p>
       )}
+      <ActionError failure={failure} />
     </form>
   )
 }

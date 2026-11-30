@@ -4,10 +4,8 @@ import type { CalendarEntry, CalendarFilter, OrderTone } from '../utils/calendar
 
 type ChipTone = 'appointment' | OrderTone
 
-// The appointment blue is new (design/agenda-calendario, --color-appt): the same family as
-// the focus blue, with ink that passes AA on its tint.
 const TONE_CLASSES: Record<ChipTone, string> = {
-  appointment: 'bg-[#e7efff] text-[#0a3f9c]',
+  appointment: 'bg-appointment text-on-appointment',
   active: 'bg-secondary-container text-on-secondary-fixed',
   ready: 'bg-success-container text-on-success-container',
   finished: 'bg-fill text-on-surface',

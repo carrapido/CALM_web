@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import type { CalendarDate } from '../utils/calendar-date'
+import { ActionError } from './ActionError'
 import { Button } from './Button'
+import { useActionFailure } from '../hooks/useActionFailure'
 import { BUTTON_BASE_CLASSES, VARIANT_CLASSES } from '../utils/button-classes'
 import { Icon } from './Icon'
 import { ConfirmPanel } from './ConfirmPanel'
@@ -19,6 +21,7 @@ import { ACTIONS_TO_REACH, STATUS_LABELS, STEP_LABELS } from '../utils/order-lab
 import { readyNoticeLink } from '../utils/ready-notice'
 import { WHATSAPP_TAB } from '../utils/whatsapp-link'
 
+// Resolves once the order moved; rejects with the reason it could not.
 export type MoveOrder = (order: Order, status: OrderStatus) => Promise<void>
 
 type OrderDetailProps = {
@@ -117,29 +120,39 @@ function OrderProgress({ current }: { current: OrderStep }) {
 // Delivering ends the order, so it asks first; the other steps can be undone.
 function MoveForward({ order, onMove }: { order: Order; onMove: MoveOrder }) {
   const [isConfirming, setIsConfirming] = useState(false)
+  const { failure, attempt, clearFailure } = useActionFailure()
   const next = nextStatus(order.status)
   if (next === undefined) return null
 
+  const keepOrder = () => {
+    clearFailure()
+    setIsConfirming(false)
+  }
+
   if (isConfirming) {
     return (
-      <ConfirmPanel
-        tone="neutral"
-        question={`¿Entregar el pedido de ${order.clientName}?`}
-        confirmLabel="Sí, entregar el pedido"
-        keepLabel="No, todavía no"
-        onConfirm={() => onMove(order, 'delivered')}
-        onKeep={() => setIsConfirming(false)}
-      />
+      <>
+        <ConfirmPanel
+          tone="neutral"
+          question={`¿Entregar el pedido de ${order.clientName}?`}
+          confirmLabel="Sí, entregar el pedido"
+          keepLabel="No, todavía no"
+          onConfirm={() => attempt(() => onMove(order, 'delivered'))}
+          onKeep={keepOrder}
+        />
+        <ActionError failure={failure} />
+      </>
     )
   }
 
-  const goForward = () => (next === 'delivered' ? setIsConfirming(true) : onMove(order, next))
+  const goForward = () => (next === 'delivered' ? setIsConfirming(true) : attempt(() => onMove(order, next)))
 
   return (
     <div className="flex flex-col gap-space-sm">
       <Button variant="primary" icon="check" onClick={goForward}>
         {ACTIONS_TO_REACH[next]}
       </Button>
+      <ActionError failure={failure} />
       {order.status === 'ready' && <ReadyNotice order={order} />}
     </div>
   )
@@ -191,35 +204,46 @@ function Fact({ term, children }: { term: string; children: string }) {
 
 function StepBackOrCancel({ order, onMove }: { order: Order; onMove: MoveOrder }) {
   const [isConfirming, setIsConfirming] = useState(false)
+  const { failure, attempt, clearFailure } = useActionFailure()
   const previous = previousStatus(order.status)
 
-  if (isConfirming) {
-    return (
-      <ConfirmPanel
-        question={`¿Cancelar el pedido de ${order.clientName}?`}
-        confirmLabel="Sí, cancelar el pedido"
-        keepLabel="No, seguir con el pedido"
-        onConfirm={() => onMove(order, 'cancelled')}
-        onKeep={() => setIsConfirming(false)}
-      />
-    )
+  const showConfirmCancel = (isConfirmingCancel: boolean) => {
+    clearFailure()
+    setIsConfirming(isConfirmingCancel)
   }
 
   return (
-    <div className="flex flex-wrap gap-2.5">
-      {previous && (
-        <Button icon="undo" onClick={() => onMove(order, previous)} className="flex-[1_1_auto] whitespace-nowrap">
-          Regresar a {STEP_LABELS[previous]}
-        </Button>
+    <>
+      {isConfirming ? (
+        <ConfirmPanel
+          question={`¿Cancelar el pedido de ${order.clientName}?`}
+          confirmLabel="Sí, cancelar el pedido"
+          keepLabel="No, seguir con el pedido"
+          onConfirm={() => attempt(() => onMove(order, 'cancelled'))}
+          onKeep={() => showConfirmCancel(false)}
+        />
+      ) : (
+        <div className="flex flex-wrap gap-2.5">
+          {previous && (
+            <Button
+              icon="undo"
+              onClick={() => attempt(() => onMove(order, previous))}
+              className="flex-[1_1_auto] whitespace-nowrap"
+            >
+              Regresar a {STEP_LABELS[previous]}
+            </Button>
+          )}
+          <Button
+            variant="subtleDanger"
+            icon="close"
+            onClick={() => showConfirmCancel(true)}
+            className="flex-[1_1_auto] whitespace-nowrap"
+          >
+            Cancelar pedido
+          </Button>
+        </div>
       )}
-      <Button
-        variant="subtleDanger"
-        icon="close"
-        onClick={() => setIsConfirming(true)}
-        className="flex-[1_1_auto] whitespace-nowrap"
-      >
-        Cancelar pedido
-      </Button>
-    </div>
+      <ActionError failure={failure} />
+    </>
   )
 }

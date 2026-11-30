@@ -252,6 +252,34 @@ Resultado observado contra `postgres:17-alpine` en Docker:
 | client app | Cambiar celular y NIP | Celular ocupado `phoneTaken`; conserva o reemplaza el NIP | ✅ |
 | client app (aislamiento) | Las cinco filas «SQL» de [App de clientas](#app-de-clientas-apiclient) | Ver arriba | ✅ |
 
+## Panel: una acción que falla
+
+Cada acción del panel que guarda algo muestra, junto a ella y con `role="alert"`, el mensaje de la API o, si el servidor no responde, «No pudimos conectar con el servidor. Revisa que la API esté encendida.». Nada aparenta que se guardó: no cierra el formulario, no muestra el aviso de terminado y conserva lo que la administradora escribió o eligió. El mensaje se quita cuando lo intenta de nuevo o cambia algo. Las pruebas están en `src/test/action-errors.test.tsx`; usan los repositorios en memoria con la llamada de escritura rechazada una vez.
+
+```bash
+npx vitest run src/test/action-errors.test.tsx
+```
+
+| Caso | Entrada | Esperado | Observado | Prueba |
+|------|---------|----------|-----------|--------|
+| Eliminar un servicio en uso | «Sí, eliminar» en Bordado; la API responde 409 `service_in_use` | En la tarjeta: `No se puede eliminar porque hay citas que usan este servicio. Desactívalo para ocultarlo a los clientes.`; Bordado sigue; al reintentar se elimina y el mensaje se va | ✅ | action-errors › A catálogo action that fails › says why a service an appointment uses was not deleted, and deletes it on a retry that works |
+| Desactivar un servicio sin conexión | «Sí, desactivar» en Ajuste de cintura; `fetch` falla | En la tarjeta: «No pudimos conectar…»; sigue en activos | ✅ | action-errors › A catálogo action that fails › keeps a service active and says so when deactivating it fails |
+| Activar de nuevo un servicio borrado | «Activar de nuevo» en Bordado; 404 `El servicio no existe.` | En la tarjeta: `El servicio no existe.`; sigue en desactivados | ✅ | action-errors › A catálogo action that fails › keeps a service deactivated and says so when activating it again fails |
+| Guardar un servicio sin conexión | Nuevo servicio «Botones», $30; `fetch` falla | «No pudimos conectar…» en el formulario; sigue abierto con «Botones»; al escribir, el mensaje se va | ✅ | action-errors › A catálogo action that fails › keeps the service form and what she typed when saving fails, until she changes it |
+| Borrar una clienta sin conexión | «Borrar cliente» en Rosa; `fetch` falla | En la tarjeta: «No pudimos conectar…»; sin aviso de borrado; siguen 3 clientes | ✅ | action-errors › A client action that fails › says the server is unreachable and keeps her when deleting her fails |
+| Cancelar una cita con pedido (día) | «Sí, cancelar la cita» de María; 409 `appointment_has_order` | En el detalle: `Esta cita ya tiene un pedido; cancela o entrega el pedido primero.`; María sigue a las 10:30 | ✅ | action-errors › An agenda action that fails › keeps the appointment and says why when cancelling it fails |
+| Cancelar una cita desde el mes | «Sí, cancelar la cita» desde su chip; `fetch` falla | En el detalle: «No pudimos conectar…»; el chip sigue | ✅ | action-errors › An agenda action that fails › keeps the appointment and says why when cancelling it from its month chip fails |
+| Bloquear un día sin conexión | «Sí, bloquear el día» el martes 27; `fetch` falla | Junto a la confirmación: «No pudimos conectar…»; el día no aparece bloqueado | ✅ | action-errors › An agenda action that fails › keeps the day open and says why when blocking it fails |
+| Desbloquear un día desde la agenda | «Desbloquear día» el sábado 24 bloqueado; `fetch` falla | Bajo el botón: «No pudimos conectar…»; sigue «Día bloqueado» | ✅ | action-errors › An agenda action that fails › keeps the day blocked and says why when unblocking it from the day fails |
+| Desbloquear un día desde Mi horario | «Desbloquear el martes 27 de octubre»; `fetch` falla | En «Días que no abres»: «No pudimos conectar…»; el día sigue en la lista | ✅ | action-errors › An agenda action that fails › keeps the day in the blocked list and says why when unblocking it from Mi horario fails |
+| Guardar el horario sin conexión | Sábado cierra a las 14:00, «Guardar horario»; `fetch` falla | «No pudimos conectar…»; sigue en Mi horario con 14:00; al cambiar una hora, el mensaje se va | ✅ | action-errors › An agenda action that fails › keeps Mi horario and her new hours when saving fails, until she changes them |
+| Avanzar un pedido terminado en otro lado | «Empezar a trabajar» en Lucía; 404 `No hay un pedido activo con ese folio.` | En el detalle: ese mensaje; sigue en «Recibido» | ✅ | action-errors › An order action that fails › keeps the order on its step and says why when moving it forward fails |
+| Entregar un pedido sin conexión | «Sí, entregar el pedido» de Carlos; `fetch` falla | En el detalle: «No pudimos conectar…»; sin aviso de entregado; el chip sigue | ✅ | action-errors › An order action that fails › keeps the order open and says why when delivering it fails |
+| Cancelar un pedido sin conexión | «Sí, cancelar el pedido» de Lucía; `fetch` falla | En el detalle: «No pudimos conectar…»; sin aviso de cancelado; el chip sigue | ✅ | action-errors › An order action that fails › keeps the order and says why when cancelling it fails |
+| Registrar un pedido de una cita que ya tiene uno | Pedido de María, $280, entrega 27; 409 `appointment_has_order` | En la hoja: ese mensaje; no pasa a «Pedido registrado»; conserva $280; al escribir, el mensaje se va | ✅ | action-errors › An order action that fails › keeps the new order sheet and what she typed when registering fails, until she changes it |
+
+Dar de alta o dar NIP a una clienta ya mostraba el rechazo de la API junto al campo o arriba de los botones (`src/test/clients.test.tsx`).
+
 ## Evidencia para la demostración en vivo
 
 Las pruebas de la API usan datos en memoria y las de repositorios una base desechable. Para mostrar que los datos **persisten en Postgres** y que los errores llegan a la pantalla, sigue estos pasos con la API y el panel corriendo (ver [README](../README.md)) y la base con `database/seed.sql`. Toma una captura en cada paso marcado con 📸.

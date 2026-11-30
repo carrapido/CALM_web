@@ -11,7 +11,7 @@ type EntryDetailProps = {
   now: CancunMoment
   // Replaces the hint to choose a chip, e.g. with the pending appointments on Citas.
   nothingChosen?: ReactNode
-  onCancelAppointment: (ticket: string) => void
+  onCancelAppointment: (ticket: string) => Promise<void>
   onMoveOrder: MoveOrder
   onClose: () => void
 }
