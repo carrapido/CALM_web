@@ -131,7 +131,7 @@ type DayNumberProps = {
 // Opens the day view, with all its actions, on that date.
 function DayNumber({ date, isInMonth, isToday, onOpen }: DayNumberProps) {
   const stateClasses = isToday
-    ? 'bg-now font-extrabold text-white'
+    ? 'bg-now font-extrabold text-on-now'
     : `hover:bg-fill ${isInMonth ? 'font-bold text-on-surface' : 'font-semibold text-outline'}`
 
   return (

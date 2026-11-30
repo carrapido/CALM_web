@@ -3,6 +3,7 @@ import { Button } from './Button'
 import { FIELD_CONTROL_CLASSES } from '../utils/field-classes'
 import { FormField } from './FormField'
 import { BrandMark } from './BrandMark'
+import { ThemeToggle } from './ThemeToggle'
 import {
   credentialsFrom,
   credentialsProblems,
@@ -43,7 +44,10 @@ export function SignInForm({ isSigningIn, refusal, onSignIn }: SignInFormProps) 
     problems.includes(problem) ? PROBLEM_MESSAGES[problem] : undefined
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-margin py-space-lg">
+    <main className="relative flex min-h-screen items-center justify-center bg-background px-margin py-space-lg">
+      <div className="absolute top-space-md right-margin">
+        <ThemeToggle look="glyph" />
+      </div>
       <form onSubmit={signIn} noValidate className="flex w-full max-w-[420px] flex-col gap-space-lg">
         <BrandMark size="regular" />
         <h1 className="text-display-lg-mobile text-on-surface md:text-display-lg">Entrar al panel</h1>

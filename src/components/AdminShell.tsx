@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Button } from './Button'
 import { Icon } from './Icon'
 import { BrandMark } from './BrandMark'
+import { ThemeToggle } from './ThemeToggle'
 import { SECTIONS, pageHref, type Page, type PageId } from '../hooks/navigation'
 
 type AdminShellProps = {
@@ -33,15 +34,18 @@ function MobileHeader({ onSignOut }: { onSignOut: () => void }) {
   return (
     <header className="flex min-h-11 items-center justify-between gap-space-sm px-margin pt-space-md md:hidden">
       <BrandMark size="small" />
-      {/* A plain 44px row, as tall as the header, so it does not compete with the page. */}
-      <button
-        type="button"
-        onClick={onSignOut}
-        className="flex min-h-11 items-center gap-1 rounded-lg px-space-sm text-label-lg text-on-surface-variant transition-colors hover:bg-fill"
-      >
-        <Icon name="logout" className="text-[20px]" />
-        Cerrar sesión
-      </button>
+      <div className="flex items-center gap-space-xs">
+        <ThemeToggle look="glyph" />
+        {/* A plain 44px row, as tall as the header, so it does not compete with the page. */}
+        <button
+          type="button"
+          onClick={onSignOut}
+          className="flex min-h-11 items-center gap-1 rounded-lg px-space-sm text-label-lg text-on-surface-variant transition-colors hover:bg-fill"
+        >
+          <Icon name="logout" className="text-[20px]" />
+          Cerrar sesión
+        </button>
+      </div>
     </header>
   )
 }
@@ -111,6 +115,7 @@ function AdminIdentity({ onSignOut }: { onSignOut: () => void }) {
         </span>
         <span className="text-title-md font-bold text-on-surface">Administradora</span>
       </div>
+      <ThemeToggle look="button" />
       <Button icon="logout" onClick={onSignOut}>
         Cerrar sesión
       </Button>
